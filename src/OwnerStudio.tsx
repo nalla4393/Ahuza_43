@@ -2,7 +2,7 @@ import AdStudio from './AdStudio';
 import SocialScheduler from './SocialScheduler';
 import MarketingAutomations from './MarketingAutomations';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { ArrowLeft, BarChart3, Box, Check, CreditCard, Headphones, Image, LoaderCircle, Mail, MessageCircle, Megaphone, PackageCheck, Plus, Send, Settings2, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, Box, Check, CreditCard, Headphones, Image, LoaderCircle, Mail, MessageCircle, Megaphone, PackageCheck, Plus, Send, Settings2, Sparkles, Trash2, X } from 'lucide-react';
 import { removeSentenceFullStops } from './siteCopy';
 import ProductImageManager from './ProductImageManager';
 import ImageSettingsPanel from './ImageSettingsPanel';
@@ -302,6 +302,25 @@ export default function OwnerStudio({ onClose, onProductsChange, onContentChange
       setDraft(result.product);
       setIsNew(false);
       notify(isNew ? 'Product added to the catalog' : 'Product changes saved');
+      void loadDashboard(key);
+    } catch (reason) { fail(reason); }
+    finally { setBusyAction(false); }
+  }
+
+  async function deleteProduct() {
+    if (!draft || isNew || busyAction) return;
+    if (!window.confirm(`Delete "${draft.name}" from the catalog? Products in order history will be archived and their stock set to zero.`)) return;
+    setBusyAction(true);
+    try {
+      const result = await ownerRequest<{ deleted: boolean; archived: boolean; product?: Product }>(key, `/api/owner/inventory/${draft.id}`, { method: 'DELETE' });
+      const nextProducts = result.archived && result.product
+        ? products.map((product) => product.id === result.product!.id ? result.product! : product)
+        : products.filter((product) => product.id !== draft.id);
+      setProducts(nextProducts);
+      onProductsChange(nextProducts);
+      setDraft(result.product || null);
+      setIsNew(false);
+      notify(result.archived ? 'Product archived to preserve order history; stock set to zero' : 'Product deleted from the catalog');
       void loadDashboard(key);
     } catch (reason) { fail(reason); }
     finally { setBusyAction(false); }
@@ -639,7 +658,7 @@ export default function OwnerStudio({ onClose, onProductsChange, onContentChange
               <div className="wide studio-product-preview" aria-live="polite"><strong>Customer preview</strong><span>Availability: {productStockStatus(draft).replaceAll('_', ' ')}</span>{productPricing(draft.price, draft.discountPercent) ? <span>MRP <del>{money(productPricing(draft.price, draft.discountPercent)!.mrp)}</del> · Selling price {money(draft.price)} · Save {draft.discountPercent}%</span> : <span>Selling price {money(draft.price || 0)} · No discount</span>}</div>
               <div className="wide"><AvailableSizes sizes={draft.sizes || []} onChange={(sizes) => patchDraft('sizes', sizes)} /></div><div className="wide"><ProductImageManager ownerKey={key} images={draft.images || []} mainImageId={draft.mainImageId} legacyUrl={draft.imageUrl} maxMb={maxUploadMb} onChange={(images, mainImageId) => setDraft((current) => current ? { ...current, images, mainImageId } : current)} onPendingChange={setImagesPending} onMessage={notify} /></div>
               <label className="wide">Ghost mannequin image URL<input type="url" value={draft.ghostMannequin.imageUrl || ''} onChange={(event) => patchDraft('ghostMannequin', { ...draft.ghostMannequin, imageUrl: event.target.value })} placeholder="Optional HTTPS image URL" /></label><label className="wide">Ghost mannequin tags<input value={draft.ghostMannequin.tags.join(', ')} onChange={(event) => patchDraft('ghostMannequin', { ...draft.ghostMannequin, tags: event.target.value.split(',').map((tag) => tag.trim()) })} placeholder="relaxed fit, cotton, front view" /></label><label className="wide">Display background<input value={draft.ghostMannequin.background || ''} onChange={(event) => patchDraft('ghostMannequin', { ...draft.ghostMannequin, background: event.target.value })} placeholder="#f4f1e9" /></label>
-            </div><button className="studio-primary" disabled={busyAction || imagesPending}>{busyAction ? 'Saving…' : imagesPending ? 'Uploading images…' : isNew ? 'Create product' : 'Save product'} <Check size={15} /></button></> : <p className="studio-muted studio-editor-empty">Choose a product to edit or add a new listing</p>}
+            </div><div className="studio-product-actions"><button className="studio-primary" disabled={busyAction || imagesPending}>{busyAction ? 'Saving…' : imagesPending ? 'Uploading images…' : isNew ? 'Create product' : 'Save product'} <Check size={15} /></button>{!isNew && <button className="studio-delete-product" type="button" onClick={() => void deleteProduct()} disabled={busyAction}><Trash2 size={15} /> Delete product</button>}</div></> : <p className="studio-muted studio-editor-empty">Choose a product to edit or add a new listing</p>}
           </form>
         </section>}
         {tab === 'imageSettings' && imageSettings && <ImageSettingsPanel settings={imageSettings} maxUploadMb={maxUploadMb} busy={busyAction} onSave={saveImageSettings} />}

@@ -946,6 +946,29 @@ api.patch('/owner/inventory/:id', requireOwner, ownerLimit, async (request, resp
   response.json(result);
 });
 
+api.delete('/owner/inventory/:id', requireOwner, ownerLimit, async (request, response) => {
+  const result = await mutateDatabase<{ error: string; status: number } | { deleted: boolean; archived: boolean; product?: Product }>((database) => {
+    const index = database.products.findIndex((product) => product.id === request.params.id);
+    if (index < 0) return { error: 'Product not found', status: 404 } as const;
+    const product = database.products[index]!;
+    const hasOrderHistory = database.orders.some((order) => order.items.some((item) => item.productId === product.id));
+    if (hasOrderHistory) {
+      product.active = false;
+      product.stock = 0;
+      product.stockStatus = 'sold_out';
+    } else {
+      database.products.splice(index, 1);
+    }
+    database.stockAlerts = (database.stockAlerts || []).filter((alert) => alert.productId !== product.id);
+    for (const customer of database.customers) {
+      customer.wishlist = customer.wishlist?.filter((productId) => productId !== product.id);
+    }
+    return hasOrderHistory ? { deleted: false, archived: true, product } : { deleted: true, archived: false };
+  });
+  if ('error' in result) { response.status(result.status).json({ error: result.error }); return; }
+  response.json(result);
+});
+
 function validProductDetails(details: Record<string, unknown>): boolean {
   return ['fabric', 'color', 'pattern', 'fit', 'style', 'occasion', 'careInstructions', 'components'].every((key) => details[key] === undefined || (typeof details[key] === 'string' && details[key].length <= 200))
     && (details.bulletPoints === undefined || (Array.isArray(details.bulletPoints) && details.bulletPoints.length <= 10

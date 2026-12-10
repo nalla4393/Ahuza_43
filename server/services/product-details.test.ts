@@ -112,6 +112,11 @@ test('owner can save, update and clear validated product details', async () => {
     assert.equal(persisted?.fabric, '');
     assert.equal(persisted?.pattern, 'Striped');
     assert.deepEqual(persisted?.bulletPoints, []);
+    const deleted = await fetch(`${base}${url}`, { method: 'DELETE', headers });
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(await deleted.json(), { deleted: true, archived: false });
+    const afterDelete = JSON.parse(await readFile(process.env.DATA_FILE, 'utf8')) as { products: { id: string }[] };
+    assert.equal(afterDelete.products.some((entry) => entry.id === product.id), false);
   } finally {
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     await rm(directory, { recursive: true, force: true });
