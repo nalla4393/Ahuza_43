@@ -210,6 +210,11 @@ body{background:#fff}
 .promo-tiles span{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);font-weight:700}
 .promo-tiles strong{font-family:'Playfair Display',serif;font-size:clamp(18px,2vw,24px);font-weight:600}
 .promo-tiles em{display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:13px;font-weight:600;text-decoration:underline}
+.product-meta .product-customer-preview{flex:1 1 100%;margin:0;font-size:12px;line-height:1.5;font-weight:600;white-space:normal}
+.product-customer-preview del{color:var(--muted);font-weight:400}
+.product-customer-preview.sold_out>strong:first-child{color:#b00020}
+.product-meta .product-card-usd{flex-basis:100%;margin:0;color:var(--muted);font-size:11px}
+@media(max-width:760px){.product-meta .product-customer-preview,.product-meta .product-card-usd{flex:initial}}
 .card-sizes,.card-stock{display:block;font-style:normal;font-size:12px;color:var(--muted)}
 .card-stock.out{color:#b00020;font-weight:600}
 .card-stock.low{color:var(--accent);font-weight:600}

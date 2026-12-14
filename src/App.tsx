@@ -9,6 +9,7 @@ import PaymentQr from './PaymentQr';
 import ManualPaymentInstructions from './ManualPaymentInstructions';
 import CheckoutItems from './CheckoutItems';
 import PaymentSuccess from './PaymentSuccess';
+import ThankYouPage from './ThankYouPage';
 import { defaultImageSettings, imageSettingsVars, mainImage, srcSet, type ImageSettings, type ProductImage } from './imageTypes';
 import { defaultStorefrontCopy, type StorefrontCopyId } from '../shared/storefrontCopy';
 import { freeShippingThreshold, maxShippingCharge, shippingForSubtotal } from '../shared/shipping';
@@ -50,6 +51,15 @@ const galleryImages = (product: Product): { id: string; url: string; srcSet?: st
 const formatPrice = (price: number) => new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 0,
 }).format(price);
+function ProductCustomerPreview({ product }: { product: Product }) {
+  const pricing = productPricing(product.price, product.discountPercent);
+  const stockStatus = productStockStatus(product);
+  const availability = stockStatus.replaceAll('_', ' ');
+  return <p className={`product-customer-preview ${stockStatus}`}>
+    <strong>Availability: {availability}</strong>{pricing ? <> MRP <del>{formatPrice(pricing.mrp)}</del> · </> : ' · '}
+    <strong>Selling price {formatPrice(product.price)}</strong>{pricing ? ` · Save ${pricing.discountPercent}%` : ' · No discount'}
+  </p>;
+}
 const formatPaymentAmount = (amount: number) => new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(amount / 100);
@@ -195,7 +205,7 @@ export default function App() {
   const [paymentOrder, setPaymentOrder] = useState<PaymentOrder | null>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(pendingPaymentStorageKey) || localStorage.getItem('ahuza.pendingPayment') || 'null') as PaymentOrder | null;
-      const returnedId = window.location.pathname === '/order-success' ? new URLSearchParams(window.location.search).get('order') : null;
+      const returnedId = ['/order-success', '/thank-you'].includes(window.location.pathname) ? new URLSearchParams(window.location.search).get('order') : null;
       if (returnedId && saved?.orderId !== returnedId) return null;
       return saved?.paymentMethod === 'upi' && saved.orderId ? saved : null;
     } catch { return null; }
@@ -203,7 +213,7 @@ export default function App() {
   const [paymentStatus, setPaymentStatus] = useState(paymentOrder ? 'checking' : 'pending');
   const [paymentOrderStatus, setPaymentOrderStatus] = useState('');
   const [ordersRefresh, setOrdersRefresh] = useState(0);
-  const [returnedPaymentId, setReturnedPaymentId] = useState(() => window.location.pathname === '/order-success' ? new URLSearchParams(window.location.search).get('order') : null);
+  const [returnedPaymentId, setReturnedPaymentId] = useState(() => ['/order-success', '/thank-you'].includes(window.location.pathname) ? new URLSearchParams(window.location.search).get('order') : null);
   const [paymentRecoveryMessage, setPaymentRecoveryMessage] = useState('');
   const [paymentLaunchError, setPaymentLaunchError] = useState('');
   const [payuPaymentIssue, setPayuPaymentIssue] = useState<'initiation_failed' | 'provider_failed' | null>(null);
@@ -216,6 +226,7 @@ export default function App() {
   const [paymentProofBusy, setPaymentProofBusy] = useState(false);
   const [paymentProofError, setPaymentProofError] = useState('');
   const [orderSuccessPage, setOrderSuccessPage] = useState(window.location.pathname === '/order-success');
+  const [thankYouPage, setThankYouPage] = useState(window.location.pathname === '/thank-you');
   const [checkoutError, setCheckoutError] = useState('');
   const [sitePublished, setSitePublished] = useState<boolean | null>(null);
   const [shippingChargeAmount, setShippingChargeAmount] = useState<number | null>(null);
@@ -581,6 +592,7 @@ export default function App() {
   useEffect(() => {
     const updateRoute = () => {
       setOrderSuccessPage(window.location.pathname === '/order-success');
+      setThankYouPage(window.location.pathname === '/thank-you');
       setRoutePath(window.location.pathname);
     };
     window.addEventListener('popstate', updateRoute);
@@ -589,10 +601,20 @@ export default function App() {
 
   useEffect(() => {
     if (!paymentOrder || paymentStatus !== 'paid' || paymentOrderStatus === 'cancelled') return;
-    if (window.location.pathname !== '/order-success') window.history.pushState({ paymentSuccess: true }, '', '/order-success');
+    if (window.location.pathname !== '/thank-you') window.history.pushState({ orderReceived: true }, '', '/thank-you');
     setRoutePath(window.location.pathname);
-    setOrderSuccessPage(true);
+    setOrderSuccessPage(false);
+    setThankYouPage(true);
   }, [paymentOrder?.orderId, paymentStatus, paymentOrderStatus]);
+
+  useEffect(() => {
+    if (!thankYouPage || paymentOrder?.paymentMethod !== 'upi' || paymentStatus === 'paid') return;
+    window.history.replaceState({}, '', `/order-success?order=${encodeURIComponent(paymentOrder.orderId)}`);
+    setRoutePath('/order-success');
+    setOrderSuccessPage(true);
+    setThankYouPage(false);
+    setCartOpen(true);
+  }, [thankYouPage, paymentOrder?.orderId, paymentOrder?.paymentMethod, paymentStatus]);
 
   useEffect(() => {
     if (!customer) { setSavedUpiId(null); setAccountUpiInput(''); return; }
@@ -893,7 +915,13 @@ export default function App() {
       setPaymentMessage(paymentMethod === 'cod'
         ? 'Your order is confirmed Please pay the delivery partner in cash when your order arrives'
         : 'Your order is awaiting payment. It will be confirmed after PayU verifies the payment.');
-      if (paymentMethod === 'cod') setCart([]);
+      if (paymentMethod === 'cod') {
+        setCart([]);
+        window.history.replaceState({}, '', '/thank-you');
+        setRoutePath('/thank-you');
+        setThankYouPage(true);
+        setCartOpen(false);
+      }
       else {
         window.history.replaceState({}, '', `/order-success?order=${encodeURIComponent(order.orderId)}`);
         setReturnedPaymentId(order.orderId);
@@ -1060,6 +1088,7 @@ export default function App() {
     setRoutePath('/');
     setReturnedPaymentId(null);
     setOrderSuccessPage(false);
+    setThankYouPage(false);
     setPaymentOrder(null);
     setPaymentStatus('pending');
     setCartOpen(false);
@@ -1135,8 +1164,6 @@ export default function App() {
     const quantityInBag = cart.reduce((total, line) => line.productId === product.id ? total + line.quantity : total, 0);
     const available = productIsPurchasable(product);
     const quantityLimit = available ? Math.min(product.stock, 10) : 0;
-    const pricing = productPricing(product.price, product.discountPercent);
-    const stockStatus = productStockStatus(product);
     return <article className="product" key={product.id}>
       <div className={`product-image image-tone-${index % 4} ${product.images?.length ? 'has-upload' : ''}`} style={product.images?.length ? undefined : { background: displayBackground }}>
         <a href={productPath(product)} className="product-open" onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openProduct(product); }} aria-label={`View ${product.name}`}>
@@ -1152,9 +1179,9 @@ export default function App() {
       {gallery.length > 1 && <div className="card-swatches" role="group" aria-label={`${product.name} views`}>{gallery.slice(0, 6).map((image, position) => <button key={image.id} type="button" className={position === (cardView[product.id] ?? 0) ? 'active' : ''} aria-label={`Show view ${position + 1} of ${product.name}`} aria-pressed={position === (cardView[product.id] ?? 0)} onClick={() => setCardView((views) => ({ ...views, [product.id]: position }))}><img src={image.thumb} alt="" loading="lazy" /></button>)}{gallery.length > 6 && <small>+{gallery.length - 6}</small>}</div>}
       <a className="product-meta" href={productPath(product)} onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openProduct(product); }} aria-label={`View details for ${product.name}`}>
         <span><strong>{product.name}</strong><small>{product.description}</small></span>
-        <b className="product-card-price">{pricing && <del>{formatPrice(pricing.mrp)}</del>}{formatPrice(product.price)} <small>{usdEstimate(product.price)}</small>{pricing && <em>{pricing.discountPercent}% OFF</em>}</b>
+        <ProductCustomerPreview product={product} />
+        <small className="product-card-usd">{usdEstimate(product.price)}</small>
         {product.sizes?.length ? <em className="card-sizes">Sizes: {product.sizes.join(' · ')}</em> : null}
-        {stockStatus === 'sold_out' ? <em className="card-stock out">Sold Out</em> : stockStatus === 'limited_stock' ? <em className="card-stock low">Limited Stock{product.stock ? ` · ${product.stock} left` : ''}</em> : <em className="card-stock">In Stock</em>}
       </a>
     </article>;
   }
@@ -1305,6 +1332,17 @@ export default function App() {
         items={paymentOrder.items} needsReview={paymentOrderStatus === 'cancelled'}
         onContinueShopping={closePaymentSuccess} onViewOrders={() => { closePaymentSuccess(); openCustomerPage('orders'); }}
       />}
+      {thankYouPage && (!paymentOrder || paymentOrder.paymentMethod === 'cod' || paymentStatus === 'paid' && paymentOrderStatus !== 'cancelled') && <ThankYouPage
+        orderId={paymentOrder?.orderId} amount={paymentOrder ? formatPaymentAmount(paymentOrder.amount) : undefined}
+        reference={paymentOrder?.paymentMethod === 'upi' ? paymentOrder.paymentReference : undefined}
+        paymentMethod={paymentOrder?.paymentMethod} items={paymentOrder?.items}
+        onContinueShopping={closePaymentSuccess} onViewOrders={() => { closePaymentSuccess(); openCustomerPage('orders'); }}
+      />}
+      {thankYouPage && paymentOrder?.paymentMethod === 'upi' && paymentStatus === 'paid' && paymentOrderStatus === 'cancelled' && <PaymentSuccess
+        orderId={paymentOrder.orderId} amount={formatPaymentAmount(paymentOrder.amount)} reference={paymentOrder.paymentReference}
+        items={paymentOrder.items} needsReview onContinueShopping={closePaymentSuccess}
+        onViewOrders={() => { closePaymentSuccess(); openCustomerPage('orders'); }}
+      />}
       {cartOpen && <div className="overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setCartOpen(false); }}>
         <aside ref={cartDrawer} className="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="bag-title">
           <div className="drawer-heading"><div><p className="eyebrow dark-eyebrow">AHUZAH</p><h2 id="bag-title">{storefrontText('bagTitle')} <span>({cartCount})</span></h2></div><button className="icon-button" aria-label="Close bag" onClick={() => setCartOpen(false)}><X size={21} /></button></div>
@@ -1396,8 +1434,6 @@ export default function App() {
         const layout = imageSettings.layout;
         const showAll = layout.mode === 'gallery' && gallery.length > 1;
         const current = gallery[Math.min(detailIndex, gallery.length - 1)]!;
-        const pricing = productPricing(detailProduct.price, detailProduct.discountPercent);
-        const stockStatus = productStockStatus(detailProduct);
         const available = productIsPurchasable(detailProduct);
         return <div className="overlay product-detail-backdrop" onClick={closeProduct}>
           <section className={`product-detail thumbs-${layout.thumbnailPlacement}`} role="dialog" aria-modal="true" aria-label={detailProduct.name} style={imageSettingsVars(imageSettings) as CSSProperties} onClick={(event) => event.stopPropagation()}>
@@ -1408,7 +1444,7 @@ export default function App() {
               </div>
               {showAll && layout.thumbnails && <div className="pd-thumbs">{gallery.map((image, position) => <button key={image.id} type="button" className={position === detailIndex ? 'active' : ''} onClick={() => { setDetailIndex(position); setZoomed(false); }} aria-label={`Show image ${position + 1}`}><img src={image.thumb} alt="" /></button>)}</div>}
             </div>
-            <div className="pd-copy"><p className="eyebrow dark-eyebrow">{detailProduct.category} · {detailProduct.sku}</p><h2>{detailProduct.name}</h2><h3 className="product-description-heading">Product description</h3><p>{detailProduct.description}</p><div className="product-detail-price">{pricing && <del>{formatPrice(pricing.mrp)}</del>}<strong>{formatPrice(detailProduct.price)}</strong>{pricing && <em>{pricing.discountPercent}% OFF</em>}</div><small>{usdEstimate(detailProduct.price)}</small><p className={`product-availability ${stockStatus}`}>{stockStatus === 'sold_out' ? 'Sold Out' : stockStatus === 'limited_stock' ? `Limited Stock${detailProduct.stock ? ` · ${detailProduct.stock} left` : ''}` : 'In Stock'}</p><p className="product-delivery-note">{storefrontText('bagShippingNote')}</p>
+            <div className="pd-copy"><p className="eyebrow dark-eyebrow">{detailProduct.category} · {detailProduct.sku}</p><h1>{detailProduct.name}</h1><h3 className="product-description-heading">Product description</h3><p>{detailProduct.description}</p><ProductCustomerPreview product={detailProduct} /><small>{usdEstimate(detailProduct.price)}</small><p className="product-delivery-note">{storefrontText('bagShippingNote')}</p>
               <ProductDetails product={detailProduct} text={storefrontText} />
               <div className="product-sharing"><button className="text-link" type="button" onClick={() => void handleProductSharing(detailProduct, 'share')}>Share Product</button><button className="text-link" type="button" onClick={() => void handleProductSharing(detailProduct, 'copy')}>Copy Link</button></div>
               {sharingMessage && <small role="status">{sharingMessage}</small>}
