@@ -10,12 +10,13 @@ import StorefrontSearch from './StorefrontSearch';
 import type { ImageSettings, ProductImage } from './imageTypes';
 import './owner-agent.css';
 import { defaultStorefrontCopy, storefrontCopyFields, type StorefrontCopyId } from '../shared/storefrontCopy';
+import { defaultStorefrontSocialLinks, storefrontSocialPlatforms, type StorefrontSocialLinks } from '../shared/storefrontSocial';
 import type { ProductDetails, ProductStockStatus } from '../shared/productDetails';
 import { productPricing, productStockStatus } from '../shared/productPricing';
 import { generateProductDescription } from '../shared/productDescription';
 
 type Product = ProductDetails & { id: string; name: string; description: string; price: number; sku: string; stock: number; stockStatus?: ProductStockStatus; discountPercent?: number; category: string; imageUrl: string; active: boolean; ghostMannequin: { imageUrl?: string; tags: string[]; background?: string }; images?: ProductImage[]; mainImageId?: string; sizes?: string[] };
-type Content = { announcement: string; heroEyebrow: string; heroTitle: string; heroDescription: string; heroImageUrl: string; storyHeading: string; storyBody: string; storyImageUrl: string; brandLogoUrl?: string; circleImages?: Record<string, string>; circleLabels?: Record<string, string>; bannerImages?: Record<string, string>; copy: Record<StorefrontCopyId, string> };
+type Content = { announcement: string; heroEyebrow: string; heroTitle: string; heroDescription: string; heroImageUrl: string; storyHeading: string; storyBody: string; storyImageUrl: string; brandLogoUrl?: string; circleImages?: Record<string, string>; circleLabels?: Record<string, string>; bannerImages?: Record<string, string>; socialLinks: StorefrontSocialLinks; copy: Record<StorefrontCopyId, string> };
 type Order = { id: string; status: string; amount: number; currency: string; createdAt: string; paymentMethod?: 'upi' | 'cod'; paymentReference?: string; payuTxnId?: string; payerUpiId?: string; trackingNumber?: string; trackingUrl?: string; paymentVerifiedAt?: string; paymentStatus?: string; manualPaymentReference?: string; manualPaymentProof?: { id: string; mimeType: string; uploadedAt: string }; paymentProofPreviewUrl?: string; paymentVerificationMethod?: string; shippingAddress: { name: string; addressLine1: string; addressLine2?: string; city: string; state: string; postalCode: string; phone: string }; items: { name: string; sku: string; quantity: number; size?: string }[]; review?: { rating: number; comment?: string; createdAt: string }; returnRequest?: { action: string; reason: string; status: string } };
 type Analytics = { eventCounts: Record<string, number>; orderCount: number; paidRevenue: number; currency: string; lowStock: { id: string; name: string; sku: string; stock: number }[] };
 type IntegrationStatus = { email: boolean; followUps: boolean; ai: boolean };
@@ -37,7 +38,7 @@ const circleLabels = ['Women', 'Men', 'Kurtis', 'Frocks', 'Kurta Sets', 'Lehenga
 const bannerSlots = [{ key: 'new', label: 'New Arrivals banner' }, { key: 'sale', label: 'Season sale banner' }, { key: 'festive', label: 'Festive edit banner' }];
 type Props = { onClose: () => void; onProductsChange: (products: Product[]) => void; onContentChange: (content: Content) => void; onSiteStatusChange: (published: boolean) => void; onImageSettingsChange: (settings: ImageSettings) => void; onShippingChargeChange: (amount: number) => void };
 
-const emptyContent: Content = { announcement: '', heroEyebrow: '', heroTitle: '', heroDescription: '', heroImageUrl: '', storyHeading: '', storyBody: '', storyImageUrl: '', circleImages: {}, circleLabels: {}, bannerImages: {}, copy: defaultStorefrontCopy };
+const emptyContent: Content = { announcement: '', heroEyebrow: '', heroTitle: '', heroDescription: '', heroImageUrl: '', storyHeading: '', storyBody: '', storyImageUrl: '', circleImages: {}, circleLabels: {}, bannerImages: {}, socialLinks: { ...defaultStorefrontSocialLinks }, copy: defaultStorefrontCopy };
 const tabs: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: 'overview', label: 'Overview', icon: BarChart3 }, { id: 'products', label: 'Products & stock', icon: Box },
   { id: 'imageSettings', label: 'Image Settings', icon: Image }, { id: 'content', label: 'Storefront', icon: Image }, { id: 'orders', label: 'Orders & receipts', icon: PackageCheck }, { id: 'payments', label: 'Payments', icon: CreditCard },
@@ -686,6 +687,13 @@ export default function OwnerStudio({ onClose, onProductsChange, onContentChange
                 </label>)}
               </div>
             </fieldset>)}
+          </section>
+          <section className="studio-panel">
+            <div className="studio-panel-heading"><div><h2>Social media links</h2><span>Optional usernames or HTTPS profile links appear in the storefront footer after publishing</span></div><Megaphone size={18} /></div>
+            <div className="studio-form-grid">
+              {storefrontSocialPlatforms.map(({ id, label }) => <label key={id}>{label} username or URL<input type="text" inputMode="url" autoCapitalize="none" spellCheck={false} maxLength={500} placeholder="yourusername" value={content.socialLinks?.[id] || ''} onChange={(event) => setContent((current) => ({ ...current, socialLinks: { ...current.socialLinks, [id]: event.target.value } }))} /></label>)}
+            </div>
+            <p className="studio-muted">Enter a username with or without @, or paste a full HTTPS profile URL.</p>
           </section>
           <button className="studio-primary studio-publish" disabled={busyAction}>{busyAction ? 'Publishing…' : 'Publish storefront text'} <Check size={16} /></button>
         </form>}

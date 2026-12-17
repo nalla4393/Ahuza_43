@@ -19,6 +19,7 @@ import { activePaymentProvider, deletePayUSettings, getPayUSettings, getPayUSett
 import { gmailPaymentAlertsConfigured } from './services/gmailPaymentAlerts.js';
 import { buildInvoicePdf } from './services/invoice.js';
 import { storefrontCopyFields } from '../shared/storefrontCopy.js';
+import { normalizeStorefrontSocialLink, storefrontSocialPlatforms } from '../shared/storefrontSocial.js';
 import { isValidCountryRegion } from '../shared/address.js';
 import { getExchangeRate } from './services/exchangeRate.js';
 import { deletePaymentProof, readPaymentProof, savePaymentProof } from './services/paymentProof.js';
@@ -1060,7 +1061,7 @@ api.put('/owner/image-settings', requireOwner, ownerLimit, async (request, respo
 
 api.patch('/owner/content', requireOwner, ownerLimit, async (request, response) => {
   const patch = request.body;
-  const allowed: (keyof StorefrontContent)[] = ['announcement', 'heroEyebrow', 'heroTitle', 'heroDescription', 'heroImageUrl', 'storyHeading', 'storyBody', 'storyImageUrl', 'brandLogoUrl', 'chatbotImageUrl', 'circleImages', 'bannerImages'];
+  const allowed: (keyof StorefrontContent)[] = ['announcement', 'heroEyebrow', 'heroTitle', 'heroDescription', 'heroImageUrl', 'storyHeading', 'storyBody', 'storyImageUrl', 'brandLogoUrl', 'chatbotImageUrl', 'circleImages', 'bannerImages', 'socialLinks'];
   const copyFields = new Set<string>(storefrontCopyFields.map(({ id }) => id));
   if (!patch || typeof patch !== 'object' || Array.isArray(patch) || Object.keys(patch).length === 0) { response.status(400).json({ error: 'Provide at least one storefront field' }); return; }
   const imageMaps: Record<string, string[]> = { circleImages: circleImageKeys, bannerImages: bannerImageKeys };
@@ -1083,6 +1084,20 @@ api.patch('/owner/content', requireOwner, ownerLimit, async (request, response) 
       cleaned.circleLabels = Object.fromEntries(entries.map(([name, text]) => [name, (text as string).trim()]).filter(([, text]) => text !== ''));
       continue;
     }
+    if (key === 'socialLinks') {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: 'Invalid social media links' }); return; }
+      const entries = Object.entries(value as Record<string, unknown>);
+      const normalized = new Map<string, string>();
+      for (const [platform, link] of entries) {
+        const platformId = storefrontSocialPlatforms.find(({ id }) => id === platform)?.id;
+        if (!platformId) { response.status(400).json({ error: 'Unsupported social media platform' }); return; }
+        const url = normalizeStorefrontSocialLink(platformId, link);
+        if (url === null) { response.status(400).json({ error: 'Enter a valid social media username or HTTPS profile URL' }); return; }
+        normalized.set(platform, url);
+      }
+      cleaned.socialLinks = Object.fromEntries(normalized);
+      continue;
+    }
     if (key in imageMaps) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) { response.status(400).json({ error: `Invalid value for ${key}` }); return; }
       const entries = Object.entries(value as Record<string, unknown>);
@@ -1101,9 +1116,10 @@ api.patch('/owner/content', requireOwner, ownerLimit, async (request, response) 
     cleaned[key] = value;
   }
   const content = await mutateDatabase((database) => {
-    const { copy, ...fields } = cleaned;
+    const { copy, socialLinks, ...fields } = cleaned;
     database.content = { ...database.content, ...fields };
     if (copy) database.content.copy = { ...database.content.copy, ...(copy as StorefrontContent['copy']) };
+    if (socialLinks) database.content.socialLinks = { ...database.content.socialLinks, ...(socialLinks as StorefrontContent['socialLinks']) };
     return database.content;
   });
   response.json({ content });

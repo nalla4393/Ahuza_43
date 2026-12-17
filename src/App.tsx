@@ -12,6 +12,7 @@ import PaymentSuccess from './PaymentSuccess';
 import ThankYouPage from './ThankYouPage';
 import { defaultImageSettings, imageSettingsVars, mainImage, srcSet, type ImageSettings, type ProductImage } from './imageTypes';
 import { defaultStorefrontCopy, type StorefrontCopyId } from '../shared/storefrontCopy';
+import { storefrontSocialPlatforms, type StorefrontSocialLinks } from '../shared/storefrontSocial';
 import { freeShippingThreshold, maxShippingCharge, shippingForSubtotal } from '../shared/shipping';
 import { productPath } from '../shared/productUrl';
 import type { ProductDetails as ProductDetailsData, ProductStockStatus } from '../shared/productDetails';
@@ -66,7 +67,7 @@ const formatPaymentAmount = (amount: number) => new Intl.NumberFormat('en-IN', {
 
 type Customer = { id: string; email: string };
 type CustomerOrder = { id: string; amount: number; currency: string; status: string; paymentMethod?: 'upi' | 'cod'; paymentStatus?: string; payuPaymentIssue?: 'initiation_failed' | 'provider_failed'; paymentVerifiedAt?: string; createdAt: string; trackingNumber?: string; trackingUrl?: string; review?: { rating: number; comment?: string; createdAt: string }; items: { name: string; quantity: number; size?: string }[] };
-type StorefrontContent = { announcement: string; heroEyebrow: string; heroTitle: string; heroDescription: string; heroImageUrl: string; storyHeading: string; storyBody: string; storyImageUrl: string; brandLogoUrl?: string; circleImages?: Record<string, string>; circleLabels?: Record<string, string>; bannerImages?: Record<string, string>; copy?: Record<StorefrontCopyId, string> };
+type StorefrontContent = { announcement: string; heroEyebrow: string; heroTitle: string; heroDescription: string; heroImageUrl: string; storyHeading: string; storyBody: string; storyImageUrl: string; brandLogoUrl?: string; circleImages?: Record<string, string>; circleLabels?: Record<string, string>; bannerImages?: Record<string, string>; socialLinks?: StorefrontSocialLinks; copy?: Record<StorefrontCopyId, string> };
 type CartLine = { productId: string; quantity: number; size?: string };
 const orderStatusLabel = (order: { status: string; paymentStatus?: string; paymentMethod?: string; payuPaymentIssue?: 'initiation_failed' | 'provider_failed' }) => {
   if (order.status === 'paid') return 'Order confirmed · payment received';
@@ -1323,6 +1324,7 @@ export default function App() {
           <div><h3>{storefrontText('footerShopTitle')}</h3><ul><li><button type="button" onClick={() => openCollection('All', 'All')}>{storefrontText('footerAllWear')}</button></li>{categories.slice(1).map((category) => <li key={category}><a href={`/collections/${encodeURIComponent(category)}`} onClick={(event) => { if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); openCollection(category, 'All'); }}>{category}</a></li>)}<li><button type="button" onClick={() => { setSortOrder('newest'); openCollection('All', 'All'); }}>{storefrontText('footerNewArrivals')}</button></li></ul></div>
           <div><h3>{storefrontText('footerCustomerTitle')}</h3><ul><li><a href="#contact">{storefrontText('footerContact')}</a></li><li><a href={`mailto:${storefrontText('contactEmail')}`}>{storefrontText('contactEmail')}</a></li><li><a href={`tel:${storefrontText('contactPhone').replace(/\s+/g, '')}`}>{storefrontText('contactPhone')}</a></li></ul></div>
           <div><h3>AHUZAH</h3><p className="footer-tagline">{storefrontText('footerBrandTagline')}</p><p className="footer-loc">{storefrontText('footerLocation')}</p></div>
+          {storefrontSocialPlatforms.some(({ id }) => storeContent.socialLinks?.[id]) && <div><h3>Follow us</h3><ul>{storefrontSocialPlatforms.filter(({ id }) => storeContent.socialLinks?.[id]).map(({ id, label }) => <li key={id}><a href={storeContent.socialLinks![id]} target="_blank" rel="noopener noreferrer">{label}</a></li>)}</ul></div>}
         </div>
         <div className="footer-bottom"><a className="wordmark" href="#home" aria-label="AHUZAH home"><img src={storeContent.brandLogoUrl || '/ahuzah-wordmark.svg'} alt="AHUZAH" className="wordmark-logo" /></a><span>© AHUZAH 2026</span><a className="footer-terms" href="/terms.html">Terms and Conditions</a><button className="owner-entry" onClick={() => setOwnerStudioOpen(true)}>Owner Studio</button></div>
       </footer>

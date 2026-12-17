@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import pg from 'pg';
 import { defaultStorefrontCopy, mergeStorefrontCopy, type StorefrontCopy } from '../../shared/storefrontCopy.js';
+import { defaultStorefrontSocialLinks, mergeStorefrontSocialLinks, type StorefrontSocialLinks } from '../../shared/storefrontSocial.js';
 import type { ProductDetails, ProductStockStatus } from '../../shared/productDetails.js';
 
 export type Product = ProductDetails & {
@@ -199,6 +200,7 @@ export type StorefrontContent = {
   circleImages: Record<string, string>;
   circleLabels: Record<string, string>;
   bannerImages: Record<string, string>;
+  socialLinks: StorefrontSocialLinks;
   copy: StorefrontCopy;
 };
 
@@ -219,6 +221,7 @@ export const defaultStorefrontContent: StorefrontContent = {
   circleImages: {},
   circleLabels: {},
   bannerImages: {},
+  socialLinks: { ...defaultStorefrontSocialLinks },
   copy: structuredClone(defaultStorefrontCopy),
 };
 
@@ -361,6 +364,7 @@ function normalizeDatabase(parsed: Partial<Database>): Database {
       circleImages: { ...defaultStorefrontContent.circleImages, ...(parsed.content?.circleImages || {}) },
       circleLabels: { ...defaultStorefrontContent.circleLabels, ...(parsed.content?.circleLabels || {}) },
       bannerImages: { ...defaultStorefrontContent.bannerImages, ...(parsed.content?.bannerImages || {}) },
+      socialLinks: mergeStorefrontSocialLinks(parsed.content?.socialLinks),
       copy: mergeStorefrontCopy(parsed.content?.copy),
     },
     imageSettings: mergeImageSettings(parsed.imageSettings),
